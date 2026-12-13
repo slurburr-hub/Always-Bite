@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>เสือกัดนิ้ว</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#3b2414;font-family:system-ui,"Noto Sans Thai",sans-serif}
+  body{background:repeating-linear-gradient(90deg,#5a3a22 0 38px,#4a2e1a 38px 42px,#654327 42px 90px,#3f2716 90px 94px);display:flex;justify-content:center}
+  #game{position:relative;width:100%;max-width:480px;height:100%;display:flex;flex-direction:column;align-items:center;padding:8px 10px 10px}
+  #hud{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;color:#fff;font-weight:700;font-size:15px;text-shadow:0 2px 0 rgba(0,0,0,.45)}
+  #hud .info{display:flex;flex-direction:column;line-height:1.25}
+  .btn{font:inherit;font-weight:800;color:#fff;background:#ff4f9a;border:0;border-radius:999px;padding:8px 15px;box-shadow:0 3px 0 #a8205f;font-size:15px}
+  .btn:active{transform:translateY(2px);box-shadow:0 1px 0 #a8205f}
+  .btn.round{width:42px;height:42px;padding:0;font-size:21px;display:grid;place-items:center}
+  .btn.alt{background:#6c5ce7;box-shadow:0 3px 0 #3b2fa0}
+  #btns{display:flex;gap:8px}
+  #stage{flex:1 1 auto;min-height:0;width:100%;display:flex;justify-content:center;align-items:center}
+  #tigerSvg{height:100%;max-width:100%;filter:drop-shadow(0 10px 12px rgba(0,0,0,.5));overflow:visible}
+  #head.shake{animation:shake .5s}
+  #head.win{animation:hop .6s 3}
+  #head{transform-box:fill-box;transform-origin:center bottom}
+  @keyframes shake{0%,100%{transform:translate(0)}15%{transform:translate(-14px,4px) rotate(-4deg)}30%{transform:translate(14px,-4px) rotate(4deg)}45%{transform:translate(-10px,2px) rotate(-3deg)}60%{transform:translate(10px,-2px) rotate(3deg)}80%{transform:translate(-4px,0)}}
+  @keyframes hop{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
+
+  .tooth{cursor:pointer}
+  .tooth .t{fill:url(#toothG);stroke:#bdbdbd;stroke-width:1.5;transition:opacity .2s}
+  .tooth:active .t{fill:#e8e8e8}
+  .tooth.pressed{pointer-events:none}
+  .tooth.pressed .t{fill:#9a9a9a;opacity:.5}
+  .tooth.pressed .tw{transform:translateY(0)}
+  .tooth.boom .t{fill:#e53935;stroke:#8e1515}
+  #cover{transform-box:fill-box;transform-origin:50% 0;transform:scaleY(0);opacity:0}
+  #cover.chomp{opacity:1;animation:chomp .5s ease-in forwards}
+  @keyframes chomp{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+
+  #msg{position:absolute;left:0;right:0;top:50%;text-align:center;font-size:72px;font-weight:900;color:#ffe14d;-webkit-text-stroke:3px #7a1b00;text-shadow:0 6px 0 #7a1b00,0 0 22px rgba(255,80,0,.7);z-index:9;pointer-events:none;opacity:0;transform:scale(.4)}
+  #msg.show{animation:pop .5s forwards}
+  @keyframes pop{to{opacity:1;transform:scale(1) rotate(-6deg)}}
+  #flash{position:absolute;inset:0;background:#f00;opacity:0;pointer-events:none;z-index:15}
+  #flash.on{animation:fl .5s}
+  @keyframes fl{0%{opacity:.5}100%{opacity:0}}
+
+  .overlay{position:absolute;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;z-index:20;padding:20px}
+  .overlay.show{display:flex}
+  .card{background:#fff;color:#2b1b12;border-radius:22px;padding:22px 20px;width:100%;max-width:340px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+  .card h2{margin:0 0 6px;font-size:26px}
+  .card p{margin:0 0 14px;font-size:16px;opacity:.8}
+  .row{display:flex;align-items:center;justify-content:space-between;margin:14px 0;font-weight:700;font-size:17px;text-align:left}
+  .row small{display:block;font-weight:400;opacity:.65;font-size:12px}
+  .step{display:flex;align-items:center;gap:10px}
+  .step button{width:40px;height:40px;border-radius:50%;border:0;background:#ff4f9a;color:#fff;font-size:24px;font-weight:900;box-shadow:0 3px 0 #a8205f}
+  .step button:active{transform:translateY(2px);box-shadow:0 1px 0 #a8205f}
+  .step output{min-width:34px;text-align:center;font-size:24px;font-weight:900}
+  .card .btn{margin-top:6px;font-size:18px;padding:11px 26px}
+</style>
+</head>
+<body>
+<div id="game">
+  <div id="hud">
+    <div class="info"><span>รอดแล้ว: <b id="score">0</b>/<b id="goal">0</b></span><span id="sub" style="font-size:12px;opacity:.85"></span></div>
+    <div id="btns">
+      <button class="btn round alt" id="openSet" aria-label="ตั้งค่า">⚙</button>
+      <button class="btn" id="reset">เริ่มใหม่</button>
+    </div>
+  </div>
+
+  <div id="stage">
+  <svg id="tigerSvg" viewBox="0 0 633 1100" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="mouthG" cx="50%" cy="22%" r="90%"><stop offset="0" stop-color="#b3253f"/><stop offset="55%" stop-color="#7d1226"/><stop offset="100%" stop-color="#4a0816"/></radialGradient>
+      <linearGradient id="toothG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e3e3e3"/></linearGradient>
+      <radialGradient id="furG" cx="50%" cy="30%" r="80%"><stop offset="0" stop-color="#ffffff"/><stop offset="80%" stop-color="#fbf1f1"/><stop offset="100%" stop-color="#ead9db"/></radialGradient>
+      <linearGradient id="shadeG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+      <clipPath id="cavClip"><path d="M22 470 Q316 395 611 470 Q642 900 316 1075 Q-10 900 22 470Z"/></clipPath>
+    </defs>
+    <g id="head">
+      <!-- ปากใหญ่ (อยู่หลังตัวเสือ) -->
+      <path d="M22 470 Q316 395 611 470 Q642 900 316 1075 Q-10 900 22 470Z" fill="url(#mouthG)" stroke="#2a0a12" stroke-width="8" stroke-linejoin="round"/>
+      <ellipse cx="316" cy="900" rx="150" ry="75" fill="#ff8fa8" opacity=".92" clip-path="url(#cavClip)"/>
+      <rect x="0" y="400" width="633" height="160" fill="url(#shadeG)" clip-path="url(#cavClip)"/>
+      <g id="teethG"></g>
+      <!-- ขากรรไกรบนงับลง -->
+      <g id="cover">
+        <path d="M22 470 Q316 395 611 470 Q642 900 316 1075 Q-10 900 22 470Z" fill="url(#furG)" stroke="#2a0a12" stroke-width="8" stroke-linejoin="round"/>
+        <path d="M230 800 Q273 835 316 800 Q359 835 402 800" stroke="#3a2a2a" stroke-width="8" fill="none" stroke-linecap="round"/>
+      </g>
+      <!-- ตัวเสือ วางพิงขอบปาก -->
+      <image href="tiger.png" x="86" y="0" width="461" height="510"/>
+    </g>
+  </svg>
+  </div>
+
+  <div id="msg">งับ!</div>
+  <div id="flash"></div>
+
+  <div class="overlay" id="result">
+    <div class="card">
+      <h2 id="ovTitle"></h2>
+      <p id="ovText"></p>
+      <button class="btn" id="again">เล่นอีกครั้ง</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="settings">
+    <div class="card">
+      <h2>⚙ ตั้งค่าเกม</h2>
+      <div class="row"><div>จำนวนฟันเสือ<small>4 – 20 ซี่</small></div>
+        <div class="step"><button id="tMinus">−</button><output id="tVal">10</output><button id="tPlus">+</button></div></div>
+      <div class="row"><div>จำนวนซี่ที่งับ<small>สุ่มตำแหน่งใหม่ทุกรอบ</small></div>
+        <div class="step"><button id="bMinus">−</button><output id="bVal">1</output><button id="bPlus">+</button></div></div>
+      <button class="btn" id="saveSet">ตกลง เริ่มเกมใหม่</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const NS = 'http://www.w3.org/2000/svg';
+  const MIN_T = 4, MAX_T = 20;
+  let cfg = {teeth:10, bites:1};
+  try{ const s = JSON.parse(localStorage.getItem('tigerCfg')||'null'); if(s) cfg = s; }catch(e){}
+  fixCfg(cfg);
+  let draft = {...cfg};
+  let badSet, pressed, over;
+
+  function fixCfg(c){
+    c.teeth = Math.max(MIN_T, Math.min(MAX_T, c.teeth|0));
+    c.bites = Math.max(1, Math.min(c.teeth-1, c.bites|0));
+  }
+
+  // เสียง
+  let ac;
+  function beep(freq, dur, type, vol, slide){
+    try{
+      ac = ac || new (window.AudioContext||window.webkitAudioContext)();
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type||'sine'; o.frequency.value = freq;
+      if(slide) o.frequency.exponentialRampToValueAtTime(slide, ac.currentTime+dur);
+      g.gain.value = vol||.15; g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime+dur);
+      o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime+dur);
+    }catch(e){}
+  }
+  function buzz(p){ try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} }
+
+  // วางฟันเรียงโค้งรอบปาก
+  const CX=316, CY=560, RX=252, RY=455;
+  function build(){
+    const g = $('teethG'); g.innerHTML = '';
+    const n = cfg.teeth;
+    const t0 = 172, t1 = 8;                       // องศา ซ้าย -> ล่าง -> ขวา
+    // ความยาวส่วนโค้งโดยประมาณ
+    let len = 0, px, py;
+    for(let k=0;k<=60;k++){
+      const t = (t0+(t1-t0)*k/60)*Math.PI/180;
+      const x = CX+RX*Math.cos(t), y = CY+RY*Math.sin(t);
+      if(k) len += Math.hypot(x-px,y-py);
+      px=x; py=y;
+    }
+    const tbl = []; { let d=0, qx, qy; for(let k=0;k<=400;k++){ const t=t0+(t1-t0)*k/400, r=t*Math.PI/180, x=CX+RX*Math.cos(r), y=CY+RY*Math.sin(r); if(k) d+=Math.hypot(x-qx,y-qy); qx=x; qy=y; tbl.push({t,d}); } }
+    const w = Math.min(84, len/n*0.74), h = Math.min(120, w*1.45);
+    for(let i=0;i<n;i++){
+      const want = len*(i+.5)/n;               // เว้นระยะเท่ากันตามความยาวโค้ง
+      let k = 0; while(k<tbl.length-1 && tbl[k].d < want) k++;
+      const t = tbl[k].t;
+      const r = t*Math.PI/180;
+      const x = CX+RX*Math.cos(r), y = CY+RY*Math.sin(r);
+      const el = document.createElementNS(NS,'g');
+      el.setAttribute('class','tooth'); el.dataset.i = i;
+      el.setAttribute('transform', `translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${(t-90).toFixed(1)})`);
+      el.innerHTML = `<g class="tw"><rect class="t" x="${-w/2}" y="${-h}" width="${w}" height="${h}" rx="${w*.4}"/>
+        <rect x="${-w/2+w*.18}" y="${-h+h*.12}" width="${w*.16}" height="${h*.4}" rx="${w*.08}" fill="#fff" opacity=".9"/></g>
+        <rect x="${-w/2-4}" y="${-h-4}" width="${w+8}" height="${h+8}" fill="transparent"/>`;
+      el.addEventListener('pointerdown', onTooth);
+      g.appendChild(el);
+    }
+  }
+
+  function reset(){
+    const n = cfg.teeth;
+    const idx = Array.from({length:n},(_,i)=>i);
+    for(let i=n-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [idx[i],idx[j]]=[idx[j],idx[i]]; }
+    badSet = new Set(idx.slice(0,cfg.bites));
+    pressed = 0; over = false;
+    $('score').textContent = 0;
+    $('goal').textContent = n - cfg.bites;
+    $('sub').textContent = `ฟัน ${n} ซี่ • ซี่ที่งับ ${cfg.bites} ซี่`;
+    $('result').classList.remove('show');
+    $('cover').classList.remove('chomp');
+    $('msg').classList.remove('show');
+    $('head').classList.remove('shake','win');
+    build();
+  }
+
+  function onTooth(e){
+    if(over) return;
+    const el = e.currentTarget, i = +el.dataset.i;
+    if(badSet.has(i)) return lose(el);
+    el.classList.add('pressed');
+    pressed++; $('score').textContent = pressed;
+    beep(500+pressed*50, .12, 'triangle', .14); buzz(15);
+    if(pressed === cfg.teeth - cfg.bites) win();
+  }
+
+  function lose(el){
+    over = true;
+    el.classList.add('boom');
+    const cover = $('cover'); void cover.getBBox(); cover.classList.add('chomp');
+    $('msg').classList.add('show');
+    const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+    const h = $('head'); h.classList.remove('shake'); void h.getBBox(); setTimeout(()=>h.classList.add('shake'), 450);
+    beep(180,.35,'sawtooth',.25,60); setTimeout(()=>beep(90,.25,'square',.2,50),220);
+    buzz([0,80,40,160]);
+    setTimeout(()=>{
+      $('ovTitle').textContent = 'โดนเสืองับแล้ว! 😾';
+      $('ovText').textContent = 'กดรอดมา ' + pressed + ' ซี่';
+      $('result').classList.add('show');
+    }, 1400);
+  }
+
+  function win(){
+    over = true;
+    $('head').classList.add('win');
+    beep(660,.15,'sine',.2); setTimeout(()=>beep(880,.15,'sine',.2),160); setTimeout(()=>beep(1100,.3,'sine',.2),320);
+    buzz([0,60,60,60,60,120]);
+    setTimeout(()=>{
+      $('ovTitle').textContent = 'เก่งมาก! รอดทุกซี่ 🎉';
+      $('ovText').textContent = 'เสือหลับสบายแล้ว ลองอีกรอบไหม?';
+      $('result').classList.add('show');
+    }, 1100);
+  }
+
+  // ตั้งค่า
+  function drawDraft(){
+    $('tVal').textContent = draft.teeth; $('bVal').textContent = draft.bites;
+  }
+  function adj(key, d){
+    draft[key] += d; fixCfg(draft); drawDraft();
+  }
+  $('openSet').addEventListener('click', ()=>{ draft = {...cfg}; drawDraft(); $('settings').classList.add('show'); });
+  $('tMinus').onclick = ()=>adj('teeth',-1); $('tPlus').onclick = ()=>adj('teeth',1);
+  $('bMinus').onclick = ()=>adj('bites',-1);  $('bPlus').onclick = ()=>adj('bites',1);
+  $('saveSet').addEventListener('click', ()=>{
+    cfg = {...draft}; fixCfg(cfg);
+    try{ localStorage.setItem('tigerCfg', JSON.stringify(cfg)); }catch(e){}
+    $('settings').classList.remove('show'); reset();
+  });
+  $('reset').addEventListener('click', reset);
+  $('again').addEventListener('click', reset);
+  reset();
+})();
+</script>
+</body>
+</html>
